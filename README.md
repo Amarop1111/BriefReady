@@ -26,7 +26,7 @@ A form that asks staff to call back and a system that reserves tables instantly 
 
 - **Trace the evidence.** Select a citation to locate the original wording. Check that the quote supports the whole claim.
 - **Ask up to three priority questions at once.** Copy them for the client. Review each proposed change individually and accept, edit or reject it. Other gaps stay visible.
-- **Approve a revision.** Resolve pending proposals before generating an editable brief and checklist. Each check pairs an action with an observable pass condition. Scope changes require fresh approval.
+- **Approve a revision.** Resolve pending proposals before generating an editable brief and checklist. Each check pairs an action with an observable pass condition. Deliverables without checks are flagged for review. Scope changes require fresh approval.
 - **Share the result.** Copy or print the output after reviewing it. Your approval is separate from client sign-off.
 
 ## Privacy and limitations
@@ -88,13 +88,21 @@ With Vite running locally, run the browser tests in a second terminal. Set `BRIE
 npx playwright test
 ```
 
-Playwright covers Chromium, Firefox and WebKit. Automated regression checks used synthetic inputs and mocked AI responses. The last local Playwright run recorded a pass. Selected live Gemini scenarios were verified separately. Neither check establishes model accuracy across projects.
+**Recorded Phase 7A results**
+
+- 378 automated regression checks passed across a suite covering Chromium, Firefox and WebKit. AI responses were mocked for automation, including [30 deterministic synthetic request scenarios](docs/IMPLEMENTATION.md#synthetic-scenarios).
+- Selected live Gemini extraction and clarification scenarios were verified separately. These checks do not establish general model accuracy.
+- TypeScript checks, ESLint and the production build passed. Dependency audits reported zero vulnerabilities at verification time.
 
 ## Deployment and roadmap
 
 Cloudflare Workers serves the built app and API. Follow the [deployment guide](docs/DEPLOYMENT.md) to configure the production secret, review rate limits and Durable Object bindings, run a dry run and verify the deployed routes.
 
-Future Development Roadmap plans include side-by-side scope comparison.
+**Post-hackathon priorities**
+
+- Compare scope revisions side by side before reapproval.
+- Expand live evaluation of ambiguous requests and partial replies using synthetic data.
+- Extend keyboard, screen-reader and high-zoom checks across the review workflow.
 
 ## Credits
 

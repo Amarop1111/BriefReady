@@ -1,4 +1,6 @@
-# BriefReady deployment readiness
+# BriefReady deployment guide
+
+The [public application](https://briefready.amarop1111.workers.dev) runs on Cloudflare Workers. Use `npm run dev:all` for the [local stack](../README.md#run-locally).
 
 Run Vite and Wrangler on loopback for development. Put only the local
 `GEMINI_API_KEY` in the ignored root `.dev.vars`. Keep production secrets
@@ -48,7 +50,7 @@ and [Durable Objects Free](https://developers.cloudflare.com/durable-objects/pla
 also have account limits. A request flood can exhaust them. Local runs cannot
 verify production CPU headroom or distributed behavior.
 
-## Launch sequence for the operator
+## Release checklist for the operator
 
 1. Review the Git diff and untracked paths. Include application code, public
    assets and `_headers`, Worker, shared types, scripts, tests, fixtures,

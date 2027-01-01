@@ -1,6 +1,6 @@
 # BriefReady design specification
 
-Phase 2 proposal for Team Unscripted. Follow the [product criteria](PRODUCT.md) and [privacy and approval rules](ARCHITECTURE.md).
+Workspace design guidance for Team Unscripted. Layout, accessibility and component names describe design targets. Follow the [product criteria](PRODUCT.md) and [privacy and approval rules](ARCHITECTURE.md).
 
 ## Identity
 
@@ -55,7 +55,7 @@ Use sentence case, left alignment and tabular numerals for references and counts
 
 ## Workspace layout
 
-**A reading pane and a working column.** The most frequent check is whether the client's words support a proposed commitment. Keep both visible during review. Keep questions and approval in the working column so the next task stays in the same reading path. Side-by-side comparison of scope revisions belongs to Round 3.
+**A reading pane and a working column.** The most frequent check is whether the client's words support a proposed commitment. Keep both visible during review. Keep questions and approval in the working column so the next task stays in the same reading path. Side-by-side comparison of scope revisions is reserved for post-hackathon development.
 
 The top bar holds the wordmark, current stage and session notice. Use **Request**, **Review** and **Brief** as stage names. Identify the current stage with text and an underline. Link back to available stages without losing work. Explain locked stages in plain text. Intake uses a single centered column up to 720px wide.
 
@@ -69,12 +69,12 @@ On long reviews, provide jump links to **Requirements**, **Questions** and **App
 
 ## Screen walkthrough
 
-1. **Request.** Open directly on “What did the client ask for?” Show a labelled multiline field, **Try an example**, **Review privacy** and **Work manually**. Explain “Nothing is sent until you choose Analyze. Refreshing clears this session.” The example loads the sample from PRODUCT.md and offers a clearly labelled local sample analysis and reply. It never sends data. Editing the sample switches to normal intake.
-2. **Privacy.** Show local suggestions on the original, with **Hide selection**, **Undo** and a keyboard-friendly **Find text to hide**. Let users choose individual occurrences. Below, show the complete **What AI will receive** preview, including prior sources and edited findings on follow-ups. Update placeholders immediately. Allow corrections before **Analyze**. No automatic submission on paste or masking.
+1. **Request.** The landing page offers **Try example**. The local restaurant example uses predefined findings and a sample reply. Start a new request to work manually or use Gemini. Refreshing clears the session.
+2. **Privacy.** Show mask suggestions and allow corrections before sending. Preview the request or the reply with selected target topics. Require explicit consent before **Send to Gemini**. Never submit on paste or masking.
 3. **Review.** Show the original and an ordered list of editable requirements. Lead with “Select a reference to check the client's words.” Show all statuses by default and allow filtering with a clear reset. Confirmed requires direct support, unclear requires a passage with unresolved meaning, missing says “Not stated” and carries no citation. Offer **Add requirement** and **Link source** for manual work.
-4. **Questions.** Show up to three editable questions ordered by likely impact on cost, effort or deadline. Link each to its open requirement and give a short reason for asking. **Copy questions** copies only the reviewed questions for the freelancer to send. Keep every other gap in the requirements list. **Add client answer** repeats the privacy step or continues locally.
-5. **Proposals.** Under each affected requirement, show proposed wording, status and the supporting reply. Additions get a separate pending row. **Accept**, **Edit proposal** and **Reject** apply individually. Saving a proposal edit still requires acceptance. Keep partial or conflicting answers open. Rejection leaves the working text intact.
-6. **Approval.** Summarize commitments and list all open decisions, including any hidden by filters. Link to pending proposals and block approval until resolved. Explain “Only confirmed items go into the brief. Open questions stay visible.” Require **Approve scope** for the current revision, then offer **Generate brief** separately. Never preselect approval.
+4. **Questions.** Show up to three editable questions ordered by likely impact on cost, effort or deadline. Link each to its open requirement and give a short reason for asking. **Copy questions** copies only the reviewed questions for the freelancer to send. Keep every other gap in the requirements list. **Add answer** repeats the privacy step or continues locally.
+5. **Proposals.** Under each affected requirement, show proposed wording, status and the supporting reply. **Accept change**, **Edit proposal** and **Reject** apply individually. Saving a proposal edit still requires acceptance. Keep partial or conflicting answers open. Rejection leaves the working text intact.
+6. **Approval.** Summarize commitments and list all open decisions, including any hidden by filters. Link to pending proposals and block approval until resolved. Explain “Only confirmed items go into the brief. Open questions stay visible.” Require **Approve scope** to generate the brief and checklist for the current revision. Never preselect approval.
 7. **Brief.** Show editable brief sections followed by checklist rows with an action, observable pass condition and source reference. Keep open decisions in their own visible section, outside the commitments. Wording edits stay local. Route changes to scope back through review. A new source or scope edit clears approval and labels the previous draft **Out of date**. Preserve edits until the user explicitly replaces the draft after reapproval.
 
 ## Signature interaction — margin references
@@ -103,10 +103,12 @@ On hover darken the primary button one step or underline a reference. Press uses
 - Target WCAG 2.2 AA. Require 4.5:1 for normal text, 3:1 for large text and meaningful UI boundaries. Use a 2px solid ring with a 2px surface gap. Keep icons and text alongside colour, plus an underline or border for selection. Preserve indicators in forced colours.
 - Use landmarks, ordered headings, native controls, visible labels and a skip link to review. Give source controls descriptive names and expanded states. Provide a keyboard route to select a passage by text and occurrence. No hover-only actions or dragging requirements.
 - Enter or Space activates buttons. Escape closes transient UI and returns focus. Keep multiline Enter for writing. Announce updates politely, associate errors with fields and move focus to the heading on stage changes. Never move focus for a background response.
-- Test at 320px, 200% text size and 400% browser zoom with no horizontal page scroll or obscured controls. Include keyboard-only and screen-reader passes, repeated quotes, emoji, long replies, 100 rows and failure recovery across the 30 planned requests.
+- Test at 320px, 200% text size and 400% browser zoom with no horizontal page scroll or obscured controls. Include keyboard-only and screen-reader passes, repeated quotes, emoji, long replies, 100 rows and failure recovery across the 30 synthetic scenarios.
 - In a first-use test, ask someone to load the example without coaching, identify why “by Friday” is unclear, trace a reply, approve only supported scope and locate an unresolved decision in the brief. They should be able to explain what left the browser and who approved the work.
 
 ## Reusable component hierarchy
+
+This conceptual hierarchy groups responsibilities. See [source layout](ARCHITECTURE.md#source-layout) for implemented modules.
 
 ~~~text
 App                         owns session, revision and approval

@@ -3,11 +3,11 @@
 
 ## Platform
 
-web
+[Web application](https://briefready.amarop1111.workers.dev) · MeetAndHack Round 2
 
 ## Stack
 
-React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Motion and Lucide React. Planned analysis uses a Cloudflare Worker, Gemini 3.1 Flash-Lite and Zod. Playwright covers end-to-end journeys.
+React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Motion and Lucide React. Optional AI analysis uses a Cloudflare Worker, Gemini 3.1 Flash-Lite and Zod. Playwright covers end-to-end journeys.
 
 ## Users
 
@@ -15,7 +15,7 @@ Freelancers reviewing client messages before estimating work across project type
 
 ## Product Purpose
 
-Team Unscripted’s hackathon product helps freelancers turn client messages into an agreed working scope before estimating a price. It produces an editable brief, a delivery checklist and a visible record of open decisions. The freelancer controls approval. Approval does not imply client sign-off.
+Team Unscripted’s hackathon product helps freelancers turn client messages into a working scope before estimating a price. It produces an editable brief, a delivery checklist and a visible record of open decisions. The freelancer controls approval. Approval does not imply client sign-off.
 
 ## Positioning
 
@@ -27,7 +27,7 @@ Freelancers paste messages and later replies from external conversations on desk
 
 ## Capabilities and Constraints
 
-Preview masked content before each AI submission. Keep originals local and API keys in Worker secrets. Support the full review and approval flow manually.
+Manual review and the local example work without Gemini. Mask suggestions can miss sensitive details. Users review the preview and consent before each AI submission. The Worker holds the Gemini key. Analysis failures allow manual continuation immediately, with a 12-second browser cutoff.
 
 ## Brand Commitments
 
@@ -35,7 +35,7 @@ Use precise, professional language, warm off-white surfaces, charcoal typography
 
 ## Evidence on Hand
 
-The worked example below illustrates the intended workflow. Validation across 30 representative requests is planned.
+[Phase 7A verification](../README.md#verification) included 30 synthetic scenarios with mocked AI. Selected live Gemini cases were checked separately. A matching quotation alone cannot establish that the interpretation is correct.
 
 ## Product Principles
 
@@ -49,9 +49,9 @@ Target WCAG 2.2 AA with keyboard and screen-reader access, text and icons for st
 
 ## User journeys
 
-1. **First review.** Paste a message, inspect sensitive text, adjust what will be hidden and preview exactly what will be sent. Analyze the masked copy. Select a finding to see the supporting passage in the original.
+1. **First review.** Paste a message, inspect sensitive text, adjust what will be hidden and preview exactly what will be sent. Consent to send the reviewed copy or work manually. Select a finding to see the supporting passage in the original.
 2. **Clarification.** Ask the client the highest-impact questions outside the app. Paste answers, review masking again and accept, edit or reject each proposed update. Repeat as needed.
-3. **Handoff.** Review the current scope and explicitly approve it, even if some decisions remain open. Generate and edit the brief and checklist. Leave open decisions visible beside the deliverables.
+3. **Handoff.** Review the current scope and explicitly approve it, even if some decisions remain open. Approval generates the editable brief and checklist. Review flagged deliverables that still need checks. Leave open decisions visible beside the deliverables.
 4. **Manual recovery.** Skip AI or continue after failure with the same source, answers and accepted work. Select evidence, classify requirements and write questions manually. Use the same approval and output steps.
 
 ## Worked example
@@ -60,9 +60,13 @@ Target WCAG 2.2 AA with keyboard and screen-reader access, text and icons for st
 
 The client requested a “restaurant website” and “booking”. The booking method and exact meaning of “by Friday” are unclear. Page count is missing. A custom reservation system, payment processing and a specific calendar date would all require further evidence.
 
-Ask how bookings should work, what must be live on which Friday, and which pages are needed. If the client replies “Link to our existing booking page”, propose that narrower requirement with the reply as evidence. After acceptance and approval, a checklist item could read “Select Book on the website and verify that the supplied booking page opens.”
+The built-in reply specifies staff callbacks, no live availability and a launch date of 8 January 2027. Pages and form fields remain open.
+
+In an alternative conversation, if the client replies “Link to our existing booking page”, propose that narrower requirement with the reply as evidence. After acceptance and approval, a checklist item could read “Select Book on the website and verify that the supplied booking page opens.”
 
 ## Acceptance criteria
+
+These are evaluation targets. See [implementation status](IMPLEMENTATION.md) for verified coverage and remaining gaps.
 
 | Area | Observable result |
 | --- | --- |
@@ -76,4 +80,4 @@ Ask how bookings should work, what must be live on which Friday, and which pages
 | Output | Each committed deliverable traces to approved evidence. Each checklist item has an action and observable pass condition. Both outputs are editable. Unresolved items remain separate from commitments. |
 | Recovery | Errors immediately unlock manual work. At 12 seconds a pending call stops blocking work. Late results cannot overwrite edits. |
 
-Automatic pricing and sending messages to clients are outside this workflow. Round 3 introduces side-by-side scope comparison. Earlier rounds use individual change proposals.
+Automatic pricing and sending messages to clients are outside this workflow. The current workflow uses individual change proposals. Side-by-side revision comparison is reserved for post-hackathon development.
