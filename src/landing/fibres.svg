@@ -1,0 +1,12 @@
+<svg viewBox="0 0 112 112" width="112" height="112" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="grain" patternUnits="userSpaceOnUse" width="28" height="16">
+      <path d="M1 1h26M0 4h10m3 1h15M0 8h28M2 11h24M1 14h26" stroke="currentColor"
+        stroke-dasharray=".8 3 .4 2 1.5 4 .8 1 .7 6" stroke-width=".65"/>
+    </pattern>
+  </defs>
+  <g opacity=".085" fill="url(#grain)">
+    <rect width="112" height="112" />
+    <rect width="112" height="112" transform="rotate(90 56 56)" />
+  </g>
+</svg>

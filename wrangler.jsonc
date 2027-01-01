@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "briefready",
+  "main": "worker/src/main.ts",
+  "compatibility_date": "2026-09-01",
+  // Reject redirects before forwarding any Gemini credentials.
+  "compatibility_flags": ["fetch_redirect_error", "enable_request_signal"],
+  "preview_urls": false,
+  "secrets": { "required": ["GEMINI_API_KEY"] },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"],
+  },
+  // Approximate per IP and Cloudflare location, shared by both endpoints.
+  "ratelimits": [
+    {
+      "name": "ANALYSIS_LIMIT",
+      "namespace_id": "4101",
+      "simple": { "limit": 6, "period": 60 },
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "AI_BUDGET", "class_name": "AiBudget" }],
+  },
+  "exports": {
+    "AiBudget": { "type": "durable-object", "storage": "sqlite" },
+  },
+  "vars": {
+    "AI_PER_MINUTE": 8,
+    "AI_PER_DAY": 100,
+    "AI_CONCURRENT": 2,
+  },
+  "observability": { "enabled": false },
+}
