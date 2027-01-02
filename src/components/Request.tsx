@@ -6,6 +6,8 @@ import {
   RotateCcw,
   Link2,
   FileInput,
+  Plus,
+  ArrowRight,
 } from "lucide-react"
 import { AIReview } from "./AIReview"
 import { useConfirmation } from "./Confirmation"
@@ -15,6 +17,8 @@ import { Button } from "@/components/ui/button"
 import { mask, refLabel, sourceEvidence, type Item } from "@/lib/scope"
 
 type Props = {
+  reveal: (item: Item) => void
+  add: () => void
   custom?: string
   setCustom: (value: string | undefined) => void
   text: string
@@ -29,6 +33,8 @@ type Props = {
 }
 
 export function Request({
+  reveal,
+  add,
   custom,
   setCustom,
   text,
@@ -52,27 +58,35 @@ export function Request({
   const count = preview.match(/\[(?:Email|Phone|Hidden)\]/g)?.length ?? 0
   useLayoutEffect(() => {
     const input = field.current
-    if (!input) return
+    const mirror = layer.current
+    if (!input || !mirror) return
     const resize = () => {
+      if (!input.clientWidth) return
+      const previous = input.scrollTop
       input.style.height = "auto"
       input.style.height = Math.min(input.scrollHeight, 320) + "px"
+      // Preserve fractional widths so repeated long lines wrap at the same character.
+      const scrollbar =
+        input.offsetWidth - input.clientWidth - 2 * input.clientLeft
+      mirror.style.width =
+        input.getBoundingClientRect().width - scrollbar + "px"
+      const mark = mirror.querySelector("mark")
+      input.scrollTop =
+        mark && document.activeElement !== input
+          ? mark.offsetTop - input.clientHeight / 2
+          : previous
+      mirror.scrollTop = input.scrollTop
     }
     resize()
-    window.addEventListener("resize", resize)
-    return () => window.removeEventListener("resize", resize)
-  }, [text])
-  useLayoutEffect(() => {
-    const mark = layer.current?.querySelector("mark")
-    if (mark && field.current && layer.current) {
-      field.current.scrollTop = mark.offsetTop - field.current.clientHeight / 2
-      layer.current.scrollTop = field.current.scrollTop
-    }
-  }, [active])
+    const observer = new ResizeObserver(resize)
+    observer.observe(input)
+    return () => observer.disconnect()
+  }, [text, active])
   return (
     <section className="panel request" aria-labelledby="source-title">
       {dialog}
       <div className="section-head">
-        <h2 id="source-title">
+        <h2 id="source-title" tabIndex={-1}>
           <MessageSquareText />
           Client request
         </h2>
@@ -81,10 +95,7 @@ export function Request({
             Clear
           </Button>
         ) : (
-          <Button
-            variant={text ? "outline" : "default"}
-            onClick={() => reset(true)}
-          >
+          <Button variant="ghost" onClick={() => reset(true)}>
             <FileInput />
             Load example
           </Button>
@@ -131,7 +142,13 @@ export function Request({
         </div>
         <div className="counter">
           {ev && active ? (
-            <a href={"#item-" + active.id}>
+            <a
+              href={"#item-" + active.id}
+              onClick={(event) => {
+                event.preventDefault()
+                reveal(active)
+              }}
+            >
               <Link2 />
               {refLabel(active.id)} Linked source
             </a>
@@ -156,18 +173,23 @@ export function Request({
         </p>
       )}
       {demo && !editing && (
-        <p className="hint">
-          This example stays local. Start a new request to try Gemini or work
-          manually.
-        </p>
+        <p className="hint">This example runs locally without Gemini.</p>
       )}
       <button
         type="button"
         className="privacy"
         aria-expanded={open}
-        onClick={() => {
+        onClick={(event) => {
+          const toggle = event.currentTarget
           setOpen(!open)
           setReview(false)
+          // Expanding a pinned request returns it to normal document flow.
+          if (!open) {
+            requestAnimationFrame(() => {
+              if (toggle.getBoundingClientRect().top < 0)
+                toggle.scrollIntoView({ block: "start" })
+            })
+          }
         }}
       >
         <ShieldCheck />
@@ -240,23 +262,39 @@ export function Request({
           )}
         </div>
       )}
-      {canAnalyse && (!review || !open) && (
-        <Button
-          className="analyse"
-          disabled={!text.trim()}
-          onClick={() => {
-            setOpen(true)
-            setReview(true)
-            requestAnimationFrame(() =>
-              field.current
-                ?.closest("section")
-                ?.querySelector<HTMLTextAreaElement>(".privacy-body textarea")
-                ?.focus()
-            )
-          }}
-        >
-          Analyse request
-        </Button>
+      {canAnalyse && (
+        <div className="intake-actions">
+          {(!review || !open) && (
+            <p className="hint">
+              Work manually or preview a masked copy before sending it to
+              Gemini.
+            </p>
+          )}
+          <Button variant="outline" id="add" onClick={add}>
+            <Plus />
+            Add manually
+          </Button>
+          {(!review || !open) && (
+            <Button
+              className="analyse"
+              disabled={!text.trim()}
+              onClick={() => {
+                setOpen(true)
+                setReview(true)
+                requestAnimationFrame(() =>
+                  field.current
+                    ?.closest("section")
+                    ?.querySelector<HTMLTextAreaElement>(
+                      ".privacy-body textarea"
+                    )
+                    ?.focus()
+                )
+              }}
+            >
+              Analyse request <ArrowRight />
+            </Button>
+          )}
+        </div>
       )}
     </section>
   )

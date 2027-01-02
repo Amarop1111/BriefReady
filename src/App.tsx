@@ -1,3 +1,4 @@
+import "./workspace.css"
 import {
   useImperativeHandle,
   useRef,
@@ -26,6 +27,14 @@ import { redact, withheld } from "@/lib/document"
 import { useConfirmation } from "@/components/Confirmation"
 import { CopyButton, Status } from "@/components/controls"
 import { ItemEditor } from "@/components/ItemEditor"
+import {
+  Workflow,
+  RequirementList,
+  ScopeSummary,
+  type Stage,
+  type Filter,
+  type Grouping,
+} from "@/components/WorkspaceTools"
 import { Request } from "@/components/Request"
 import { example, sample } from "@/lib/example"
 import { AnswerDialog, Proposals } from "@/components/Clarify"
@@ -62,7 +71,11 @@ export function App({
   const [active, setActive] = useState(initialDemo ? "1" : "")
   const [editing, setEditing] = useState("")
   const [error, setError] = useState(false)
-  const [review, setReview] = useState(false)
+  const [stage, setStage] = useState<Stage>(initialDemo ? "Clarify" : "Request")
+  const [filter, setFilter] = useState<Filter>("all")
+  const [grouping, setGrouping] = useState<Grouping>("none")
+  const leaveBrief = useRef<((next: () => void) => void) | null>(null)
+  const review = stage === "Approve" || stage === "Brief"
   const [approved, setApproved] = useState(false)
   const [draft, setDraft] = useState<ReturnType<typeof compose>>()
   const [version, bump] = useState(0)
@@ -85,9 +98,29 @@ export function App({
     .sort((a, b) =>
       demo ? ["3", "5", "4"].indexOf(a.id) - ["3", "5", "4"].indexOf(b.id) : 0
     )
-  const confirmed = items.filter((i) => i.status === "confirmed").length
   const deliverables = items.filter(isDelivery).length
-  const stage = review ? (approved ? 3 : 2) : items.length ? 1 : 0
+  const intake = !items.length && !draft && !editing
+  const canReview = !!draft || (!!items.length && !!text.trim())
+  function navigate(step: Stage) {
+    const proceed = () => {
+      setStage(step)
+      focus(
+        step === "Request"
+          ? "source"
+          : step === "Clarify"
+            ? "scope"
+            : "brief-heading"
+      )
+    }
+    if (step !== "Brief" && leaveBrief.current) leaveBrief.current(proceed)
+    else proceed()
+  }
+  function reveal(item: Item) {
+    if (filter !== "all" && filter !== item.status) setFilter("all")
+    setActive(item.id)
+    setStage("Clarify")
+    focus("item-" + item.id)
+  }
   function decide(change: Reply) {
     const reply =
       change.additional && change.decision === "accepted"
@@ -117,6 +150,7 @@ export function App({
     }
     if (reply.decision !== "pending") {
       setActive(affected)
+      if (filter !== "all") setFilter("all")
       const remaining = pending.filter((r) => r.id !== reply.id)
       const next =
         remaining[pending.findIndex((r) => r.id === reply.id)] ??
@@ -125,7 +159,13 @@ export function App({
     }
   }
   function focus(id: string) {
-    requestAnimationFrame(() => document.getElementById(id)?.focus())
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({
+        block: id === "scope" || id === "brief-heading" ? "start" : "nearest",
+      })
+    })
   }
   async function reset(load: boolean, pristine = false) {
     if (
@@ -154,7 +194,9 @@ export function App({
     setActive(load ? "1" : "")
     setEditing("")
     setError(false)
-    setReview(false)
+    setStage(load ? "Clarify" : "Request")
+    setFilter("all")
+    setGrouping("none")
     setDraft(undefined)
     setApproved(false)
     bump(version + 1)
@@ -196,6 +238,8 @@ export function App({
       return false
     setFeedback("")
     if (demo) {
+      setFilter("all")
+      setGrouping("none")
       setReplies([])
       setDraft(undefined)
       setDemo(false)
@@ -207,7 +251,7 @@ export function App({
     setOverview(undefined)
     setText(value)
     setError(false)
-    setReview(false)
+    setStage("Request")
     setEditing("")
     return true
   }
@@ -218,7 +262,9 @@ export function App({
       focus("source")
       return
     }
-    setReview(false)
+    const item = items.find((i) => i.id === id)
+    if (item && filter !== "all" && item.status !== filter) setFilter("all")
+    setStage("Clarify")
     setEditing(id)
     setActive(id)
   }
@@ -232,12 +278,7 @@ export function App({
     if (!exists) setNext(next + 1)
     setApproved(false)
     setEditing("")
-    setActive(item.id)
-    focus("item-" + item.id)
-  }
-  function showReview(value: boolean) {
-    setReview(value)
-    focus(value ? "brief-heading" : "scope")
+    reveal(item)
   }
   const editor = (item?: Item) => (
     <ItemEditor
@@ -249,6 +290,7 @@ export function App({
       save={save}
       cancel={() => {
         setEditing("")
+        if (!items.length) setStage("Request")
         focus(item ? "item-" + item.id : "add")
       }}
       remove={async () => {
@@ -261,6 +303,8 @@ export function App({
           })
         ) {
           setItems(items.filter((i) => i.id !== editing))
+          if (items.length === 1) setStage("Request")
+          setActive("")
           setEditing("")
           setApproved(false)
           focus("add")
@@ -271,10 +315,10 @@ export function App({
   return (
     <>
       {dialog}
-      <a className="skip" href="#scope">
-        Skip to requirements
+      <a className="skip" href={intake ? "#source" : "#scope"}>
+        {intake ? "Skip to client request" : "Skip to requirements"}
       </a>
-      <header>
+      <header className="workspace-bar">
         <div className="container-main flex items-center justify-between">
           <a
             className="brand"
@@ -285,6 +329,15 @@ export function App({
             <img src="/brief.svg" alt="" width="34" height="34" />
             BriefReady
           </a>
+          <Workflow
+            current={stage}
+            approved={approved}
+            hasItems={!!items.length}
+            canReview={canReview}
+            editing={!!editing}
+            pending={pending.length}
+            go={navigate}
+          />
           <div className="tools">
             <span>
               <LockKeyhole />
@@ -301,41 +354,40 @@ export function App({
           </div>
         </div>
       </header>
-      <main className="container-main">
+      <main className={"container-main" + (intake ? " intake" : "")}>
         <div className="intro">
           <div>
             <div className="title">
-              <h1 tabIndex={-1}>Scope review</h1>
-              <span className="mode">
-                {demo ? (
-                  <>
-                    <FlaskConical />
-                    Local demo
-                  </>
-                ) : (
-                  <>
-                    <Pencil />
-                    {overview ? "AI review" : "Manual"}
-                  </>
-                )}
-              </span>
+              <h1 tabIndex={-1}>{intake ? "Start a brief" : "Scope review"}</h1>
+              {!intake && (
+                <span className="mode">
+                  {demo ? (
+                    <>
+                      <FlaskConical />
+                      Local demo
+                    </>
+                  ) : (
+                    <>
+                      <Pencil />
+                      {overview ? "AI review" : "Manual"}
+                    </>
+                  )}
+                </span>
+              )}
             </div>
-            <p>Clarify client requirements before you quote a project.</p>
+            {intake && (
+              <p>
+                Paste the client’s message to check the scope before you quote.
+              </p>
+            )}
           </div>
-          {(!!text || !!items.length || !!draft) && (
+          {!intake && (
             <Button variant="outline" onClick={() => reset(false)}>
               <FilePlus2 />
               New request
             </Button>
           )}
         </div>
-        <ol className="steps" aria-label="Workflow">
-          {["Request", "Clarify", "Approve", "Brief"].map((s, n) => (
-            <li key={s} aria-current={stage === n ? "step" : undefined}>
-              {s}
-            </li>
-          ))}
-        </ol>
         {answering && (
           <AnswerDialog
             hidden={hidden}
@@ -351,299 +403,334 @@ export function App({
                 ...changes.map((r) => ({ ...r, hidden })),
               ])
               setAnswering("")
-              setReview(false)
+              setStage("Clarify")
               focus("pending-title")
             }}
           />
         )}
         <div className={"workspace" + (review ? " reviewing" : "")}>
-          <Request
-            key={version}
-            custom={customPreview}
-            setCustom={setCustomPreview}
-            text={text}
-            change={change}
-            demo={demo}
-            canAnalyse={!demo && !items.length && !draft && !busy}
-            analysed={(result, findings) => {
-              setOverview({ title: result.title, summary: result.summary })
-              setItems(findings)
-              setNext(findings.length + 1)
-              setActive(findings[0].id)
-              setError(false)
-              focus("scope")
-            }}
-            active={
-              review || pending.length || editing === active
-                ? undefined
-                : selected
-            }
-            editing={busy}
-            error={error}
-            reset={reset}
-          />
-          <div id="scope" tabIndex={-1}>
-            <div role="status" className="decision-feedback">
-              {!review && feedback}
-            </div>
-            {pending.length ? (
-              <Proposals items={items} pending={pending} update={decide} />
-            ) : review ? (
-              <Brief
+          <div className="source-rail">
+            <Request
+              reveal={reveal}
+              add={() => edit(String(next))}
+              key={version}
+              custom={customPreview}
+              setCustom={setCustomPreview}
+              text={text}
+              change={change}
+              demo={demo}
+              canAnalyse={!demo && !items.length && !draft && !busy}
+              analysed={(result, findings) => {
+                setOverview({ title: result.title, summary: result.summary })
+                setItems(findings)
+                setNext(findings.length + 1)
+                setActive(findings[0].id)
+                setStage("Clarify")
+                setFilter("all")
+                setError(false)
+                focus("scope")
+              }}
+              active={
+                review || pending.length || editing === active
+                  ? undefined
+                  : selected
+              }
+              editing={busy}
+              error={error}
+              reset={reset}
+            />
+            {!review && !!items.length && !pending.length && (
+              <ScopeSummary
                 items={items}
-                hidden={hidden}
-                answer={setAnswering}
-                edit={edit}
                 approved={approved}
-                draft={draft}
-                setDraft={setDraft}
-                back={() => showReview(false)}
-                approve={() => {
-                  setApproved(true)
-                  setDraft(compose(items, draft))
-                  requestAnimationFrame(() => {
-                    const heading = document.getElementById("brief-heading")
-                    heading?.focus()
-                    heading?.scrollIntoView({ block: "start" })
-                  })
-                }}
+                questions={questions.length}
               />
-            ) : (
-              <section className="panel">
-                <div className="section-head">
-                  <h2>
-                    <ClipboardList />
-                    Requirements
-                  </h2>
-                  <Button
-                    variant="ghost"
-                    id="add"
-                    disabled={!!editing}
-                    onClick={() => edit(String(next))}
-                  >
-                    <Plus />
-                    Add<span className="wide"> requirement</span>
-                  </Button>
-                </div>
-                {overview && (
-                  <div className="ai-overview">
-                    <strong>{overview.title}</strong>
-                    <p>{overview.summary}</p>
-                    <p className="hint">
-                      Gemini suggestions. Check each claim and delivery test
-                      against the source before approval.
-                    </p>
-                  </div>
-                )}
-                {items.length > 0 && (
-                  <p className="hint guide">
-                    Select a reference to trace its source. Confirmed means
-                    stated by the client. {deliverables} delivery{" "}
-                    {deliverables === 1 ? "item" : "items"}{" "}
-                    {approved ? "approved" : "ready to approve"}.
-                  </p>
-                )}
-                {!items.length && !editing && (
-                  <div className="empty">
-                    <ListChecks />
-                    <h3>Build your scope</h3>
-                    <p>
-                      Enter the client’s message, then add requirements and link
-                      the exact wording. Or review a masked copy and send it to
-                      Gemini before adding requirements.
-                    </p>
+            )}
+          </div>
+          {!intake && (
+            <div id="scope" tabIndex={-1}>
+              <div role="status" className="decision-feedback">
+                {!review && feedback}
+              </div>
+              {pending.length ? (
+                <Proposals items={items} pending={pending} update={decide} />
+              ) : review ? (
+                <Brief
+                  items={items}
+                  hidden={hidden}
+                  answer={setAnswering}
+                  edit={edit}
+                  approved={approved}
+                  draft={draft}
+                  setDraft={setDraft}
+                  back={() => {
+                    setStage("Clarify")
+                    focus("scope")
+                  }}
+                  leaveBrief={leaveBrief}
+                  showBrief={stage === "Brief"}
+                  viewBrief={() => navigate("Brief")}
+                  approve={() => {
+                    setApproved(true)
+                    setStage("Brief")
+                    setDraft(compose(items, draft))
+                    requestAnimationFrame(() => {
+                      const heading = document.getElementById("brief-heading")
+                      heading?.focus()
+                      heading?.scrollIntoView({ block: "start" })
+                    })
+                  }}
+                />
+              ) : (
+                <section className="panel">
+                  <div className="section-head">
+                    <h2>
+                      <ClipboardList />
+                      Requirements
+                    </h2>
                     <Button
-                      variant="outline"
-                      onClick={() =>
-                        text.trim() ? edit(String(next)) : focus("source")
-                      }
+                      variant="ghost"
+                      id="add"
+                      aria-label="Add requirement"
+                      disabled={!!editing}
+                      onClick={() => edit(String(next))}
                     >
-                      {text.trim()
-                        ? "Add first requirement"
-                        : "Enter a request"}
+                      <Plus />
+                      Add<span className="wide"> requirement</span>
                     </Button>
                   </div>
-                )}
-                <ol>
-                  {items.map((i) => (
-                    <li key={i.id}>
-                      {editing === i.id ? (
-                        editor(i)
-                      ) : (
-                        <div
-                          className={
-                            "row" + (active === i.id ? " selected" : "")
-                          }
-                        >
-                          <button
-                            id={"item-" + i.id}
-                            className="pick"
-                            aria-pressed={active === i.id}
-                            onClick={() => setActive(i.id)}
-                          >
-                            <span className="ref">{refLabel(i.id)}</span>
-                            <span className="description">
-                              <strong>{i.text}</strong>
-                              {(i.kind || itemKind(i) !== "work") && (
-                                <span>{kindLabels[itemKind(i)]}</span>
-                              )}
-                              {i.note && <span>{i.note}</span>}
-                            </span>
-                            <Status value={i.status} />
-                          </button>
-                          <Button
-                            aria-label={"Edit " + i.text}
-                            disabled={!!editing}
-                            variant="ghost"
-                            onClick={() => edit(i.id)}
-                          >
-                            <Pencil />
-                          </Button>
-                          {active === i.id && (
-                            <motion.div
-                              key={i.id}
-                              role="status"
+                  {overview && (
+                    <div className="ai-overview">
+                      <strong>{overview.title}</strong>
+                      <p>{overview.summary}</p>
+                      <p className="hint">
+                        Gemini suggestions. Check each claim and delivery test
+                        against the source before approval.
+                      </p>
+                    </div>
+                  )}
+                  {!!items.length && (
+                    <p className="hint guide">
+                      Select a requirement to check the client’s exact wording.
+                    </p>
+                  )}
+                  {!!items.length && (
+                    <RequirementList
+                      items={items}
+                      filter={filter}
+                      grouping={grouping}
+                      editing={!!editing}
+                      onFilter={setFilter}
+                      onGroup={setGrouping}
+                    >
+                      {(i) => (
+                        <li key={i.id}>
+                          {editing === i.id ? (
+                            editor(i)
+                          ) : (
+                            <div
                               className={
-                                "citation" +
-                                (i.evidence[0]?.sourceId === "request"
-                                  ? " linked"
-                                  : "")
+                                "row" + (active === i.id ? " selected" : "")
                               }
-                              initial={reduce ? false : { opacity: 0, y: 4 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ duration: 0.16 }}
                             >
-                              {i.evidence[0]?.sourceId === "request" ? (
-                                <>
-                                  <q>{i.evidence[0].quote}</q>{" "}
-                                  <a href="#source-title">View original</a>
-                                </>
-                              ) : i.evidence[0] ? (
-                                <q>{i.evidence[0].quote}</q>
-                              ) : (
-                                "Not stated in the request."
-                              )}
-                            </motion.div>
-                          )}
-                          {active === i.id && (
-                            <div className="row-more">
-                              {i.status !== "confirmed" && (
-                                <Button
-                                  disabled={busy}
-                                  variant="outline"
-                                  onClick={() => setAnswering(i.id)}
+                              <button
+                                id={"item-" + i.id}
+                                className="pick"
+                                aria-pressed={active === i.id}
+                                onClick={() => {
+                                  setActive(i.id)
+                                  setStage("Clarify")
+                                }}
+                              >
+                                <span className="ref">{refLabel(i.id)}</span>
+                                <span className="description">
+                                  <strong>{i.text}</strong>
+                                  {grouping !== "category" &&
+                                    itemKind(i) !== "work" && (
+                                      <span className="category">
+                                        {kindLabels[itemKind(i)]}
+                                      </span>
+                                    )}
+                                  {i.note && <span>{i.note}</span>}
+                                </span>
+                                <Status value={i.status} />
+                              </button>
+                              <Button
+                                aria-label={"Edit " + i.text}
+                                disabled={!!editing}
+                                variant="ghost"
+                                onClick={() => edit(i.id)}
+                              >
+                                <Pencil />
+                              </Button>
+                              {active === i.id && (
+                                <motion.div
+                                  key={i.id}
+                                  role="status"
+                                  className={
+                                    "citation" +
+                                    (i.evidence[0]?.sourceId === "request"
+                                      ? " linked"
+                                      : "")
+                                  }
+                                  initial={
+                                    reduce ? false : { opacity: 0, y: 4 }
+                                  }
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.16 }}
                                 >
-                                  Add answer
-                                </Button>
+                                  {i.evidence[0]?.sourceId === "request" ? (
+                                    <>
+                                      <q>{i.evidence[0].quote}</q>{" "}
+                                      <a href="#source-title">View original</a>
+                                    </>
+                                  ) : i.evidence[0] ? (
+                                    <q>{i.evidence[0].quote}</q>
+                                  ) : (
+                                    "Not stated in the request."
+                                  )}
+                                </motion.div>
+                              )}
+                              {active === i.id && (
+                                <div className="row-more">
+                                  {i.status !== "confirmed" && (
+                                    <Button
+                                      disabled={busy}
+                                      variant="outline"
+                                      onClick={() => setAnswering(i.id)}
+                                    >
+                                      Add answer
+                                    </Button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}
-                        </div>
+                          {replies.some(
+                            (r) => (r.addedId ?? r.target) === i.id
+                          ) && (
+                            <details className="history">
+                              <summary>Client answers {refLabel(i.id)}</summary>
+                              {replies
+                                .filter((r) => (r.addedId ?? r.target) === i.id)
+                                .map((r) => (
+                                  <p key={r.id}>
+                                    <q>{r.answer}</q> ({r.decision})
+                                  </p>
+                                ))}
+                              {i.evidence
+                                .filter((e) => e.sourceId === "request")
+                                .map((e) => (
+                                  <p key={e.sourceId}>
+                                    Original <q>{e.quote}</q>
+                                  </p>
+                                ))}
+                            </details>
+                          )}
+                        </li>
                       )}
-                      {replies.some(
-                        (r) => (r.addedId ?? r.target) === i.id
-                      ) && (
-                        <details className="history">
-                          <summary>Client answers {refLabel(i.id)}</summary>
-                          {replies
-                            .filter((r) => (r.addedId ?? r.target) === i.id)
-                            .map((r) => (
-                              <p key={r.id}>
-                                <q>{r.answer}</q> ({r.decision})
-                              </p>
-                            ))}
-                          {i.evidence
-                            .filter((e) => e.sourceId === "request")
-                            .map((e) => (
-                              <p key={e.sourceId}>
-                                Original <q>{e.quote}</q>
-                              </p>
-                            ))}
-                        </details>
+                    </RequirementList>
+                  )}
+                  {editing === String(next) && editor()}
+                  {(!!items.length || !!draft) && (
+                    <div className="panel-foot">
+                      {filter === "all" ? (
+                        <a href="#scope">Back to requirements</a>
+                      ) : (
+                        <span>Review includes all requirements.</span>
                       )}
-                    </li>
-                  ))}
-                </ol>
-                {editing === String(next) && editor()}
-                {(!!items.length || !!draft) && (
-                  <div className="panel-foot">
-                    <span>
-                      {confirmed} confirmed <span className="divider" />{" "}
-                      {items.length - confirmed} open
-                    </span>
-                    <Button
-                      disabled={!!editing || (!draft && !text.trim())}
-                      onClick={() => showReview(true)}
-                    >
-                      {approved
-                        ? "View brief"
-                        : draft && !deliverables
-                          ? "Previous draft"
-                          : "Review brief"}
-                      <ArrowRight />
-                    </Button>
-                    {!deliverables && (
-                      <p className="hint">
-                        Link confirmed delivery work to approve your scope.
-                      </p>
-                    )}
-                    {draft && !approved && (
-                      <p className="hint">
-                        Draft out of date. Reapproval required before you can
-                        copy or print the updated brief.
-                      </p>
+                      <Button
+                        disabled={!!editing || !canReview}
+                        onClick={() => navigate(approved ? "Brief" : "Approve")}
+                      >
+                        {approved
+                          ? "View brief"
+                          : draft && !deliverables
+                            ? "Previous draft"
+                            : "Review brief"}
+                        <ArrowRight />
+                      </Button>
+                      {!deliverables && (
+                        <p className="hint">
+                          Link confirmed delivery work to approve your scope.
+                        </p>
+                      )}
+                      {draft && !approved && (
+                        <p className="hint">
+                          Draft out of date. Reapproval required before you can
+                          copy or print the updated brief.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+              {!review && !!items.length && (
+                <section
+                  className="panel questions"
+                  id="questions"
+                  tabIndex={-1}
+                >
+                  <div className="section-head">
+                    <h2>
+                      <MessagesSquare />
+                      Priority questions
+                    </h2>
+                    {!!questions.length && (
+                      <CopyButton
+                        label="Copy questions"
+                        text={redact(
+                          questions.map((i) => i.question).join("\n"),
+                          hidden
+                        )}
+                      />
                     )}
                   </div>
-                )}
-              </section>
-            )}
-          </div>
-          {!review && (
-            <section className="panel questions" id="questions">
-              <div className="section-head">
-                <h2>
-                  <MessagesSquare />
-                  Priority questions
-                </h2>
-                {!!questions.length && (
-                  <CopyButton
-                    label="Copy questions"
-                    text={redact(
-                      questions.map((i) => i.question).join("\n"),
-                      hidden
-                    )}
-                  />
-                )}
-              </div>
-              {!questions.length ? (
-                <p className="hint">
-                  {items.length
-                    ? "Select an open requirement to add an answer or edit its question."
-                    : "Write up to three priority questions as you add requirements."}
-                </p>
-              ) : (
-                <ol>
-                  {questions.map((i) => (
-                    <li key={i.id}>
-                      <div className="question">
-                        <span>{refLabel(i.id)}</span>
-                        <div>
-                          {i.question}
-                          {i.reason && <p className="hint">{i.reason}</p>}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => setAnswering(i.id)}
-                        >
-                          Add answer
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                  {!questions.length ? (
+                    <p className="hint">
+                      Select an open requirement to add an answer or edit its
+                      question.
+                    </p>
+                  ) : (
+                    <ol>
+                      {questions.map((i) => (
+                        <li key={i.id}>
+                          <div className="question">
+                            {busy ? (
+                              <span>{refLabel(i.id)}</span>
+                            ) : (
+                              <a
+                                href={"#item-" + i.id}
+                                aria-label={
+                                  "Show requirement " + refLabel(i.id)
+                                }
+                                onClick={(event) => {
+                                  event.preventDefault()
+                                  reveal(i)
+                                }}
+                              >
+                                {refLabel(i.id)}
+                              </a>
+                            )}
+                            <div>
+                              {i.question}
+                              {i.reason && <p className="hint">{i.reason}</p>}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => setAnswering(i.id)}
+                            >
+                              Add answer
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
               )}
-            </section>
+            </div>
           )}
         </div>
         <footer>Session only. Refreshing clears your changes.</footer>

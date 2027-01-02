@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useImperativeHandle, type Ref } from "react"
 import {
   ArrowLeft,
   Check,
@@ -15,6 +15,7 @@ import { documentView, type DocumentView } from "@/lib/document"
 import { kindLabels, refLabel, type Draft, type Item } from "@/lib/scope"
 
 type Props = {
+  leaveBrief: Ref<(next: () => void) => void>
   draft: Draft
   hidden: string[]
   setDraft: (draft: Draft) => void
@@ -238,6 +239,7 @@ function Checklist({
 }
 
 export function ApprovedBrief({
+  leaveBrief,
   draft,
   hidden,
   setDraft,
@@ -277,6 +279,7 @@ export function ApprovedBrief({
         document.getElementById("edit-brief")?.focus()
       )
   }
+  useImperativeHandle(leaveBrief, () => leave)
   const change = (id: string) => void leave(() => edit(id))
   return (
     <section className="brief publication" data-approved="true">
@@ -404,7 +407,9 @@ export function ApprovedBrief({
             ))}
           </section>
         ))}
-        <section className={view.open.length ? "doc-group" : "doc-group screen"}>
+        <section
+          className={view.open.length ? "doc-group" : "doc-group screen"}
+        >
           <h3 id="open-decisions" tabIndex={-1}>
             Open decisions ({view.open.length})
           </h3>

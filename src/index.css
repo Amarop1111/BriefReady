@@ -252,13 +252,11 @@ h1 {
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  grid-template-rows: auto 1fr;
   gap: 24px 32px;
   align-items: start;
 }
 #scope {
   grid-column: 2;
-  grid-row: 1/3;
   min-width: 0;
 }
 #scope:focus {
@@ -558,25 +556,6 @@ textarea::placeholder {
 .brief q {
   color: var(--primary);
 }
-.empty {
-  text-align: center;
-  padding: 48px 0;
-}
-.empty svg {
-  margin: 0 auto;
-  color: var(--primary);
-  width: 32px;
-  height: 32px;
-}
-.empty h3 {
-  font-size: 1.125rem;
-  margin-top: 12px;
-}
-.empty p {
-  margin: 8px auto 20px;
-  max-width: 42ch;
-  color: var(--muted-foreground);
-}
 footer {
   margin: 24px 0 32px;
 }
@@ -612,11 +591,10 @@ dialog::backdrop {
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
   }
   #scope {
     grid-column: 1;
-    grid-row: 2;
   }
   .linked {
     display: block;
@@ -768,7 +746,6 @@ h2 {
   clip-path: inset(50%);
   pointer-events: none;
 }
-.steps,
 .inline-choice,
 .open-line,
 .help-steps li,
@@ -776,30 +753,6 @@ h2 {
   display: flex;
   gap: 12px;
   align-items: center;
-}
-.steps {
-  font-size: 0.875rem;
-  color: var(--muted-foreground);
-  margin: 0 0 20px;
-  gap: 8px;
-}
-.steps li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.steps li + li::before {
-  content: "";
-  width: 24px;
-  height: 1px;
-  background: var(--input);
-}
-.steps [aria-current] {
-  color: var(--primary);
-  font-weight: 600;
-}
-.intro {
-  margin: 28px 0 16px;
 }
 .paper textarea {
   min-height: 104px;
@@ -968,46 +921,8 @@ progress {
 .brief .commitment details {
   font-size: 0.875rem;
 }
-.reviewing .request {
-  position: sticky;
-  top: 16px;
-}
 .actions button {
   max-width: 100%;
-}
-@media (max-width: 1023px) {
-  .reviewing #scope {
-    grid-row: 1;
-  }
-  .reviewing .request {
-    position: static;
-  }
-  .workspace {
-    gap: 16px;
-  }
-  .workspace:not(.reviewing):has(.question) #scope {
-    grid-row: 3;
-  }
-  .paper textarea {
-    min-height: 80px;
-  }
-  #scope > .panel:has(.panel-foot) {
-    display: flex;
-    flex-direction: column;
-  }
-  #scope > .panel:has(.panel-foot) > .section-head {
-    order: -3;
-  }
-  #scope > .panel:has(.panel-foot) > .guide {
-    order: -2;
-  }
-  #scope > .panel:has(.panel-foot) > .panel-foot {
-    order: -1;
-    flex-shrink: 0;
-  }
-  #scope > .panel:has(.panel-foot) {
-    padding-bottom: 12px;
-  }
 }
 @media (max-width: 640px) {
   .intro {
@@ -1029,17 +944,6 @@ progress {
   }
   .intro > button svg {
     display: block;
-  }
-  .steps {
-    gap: 4px;
-    font-size: 0.8125rem;
-    margin-bottom: 12px;
-  }
-  .steps li {
-    gap: 4px;
-  }
-  .steps li + li::before {
-    width: 12px;
   }
   .section-head {
     margin-bottom: 4px;
@@ -1097,10 +1001,6 @@ progress {
   .panel-foot {
     position: static;
   }
-}
-.analyse {
-  width: 100%;
-  margin-bottom: 16px;
 }
 .ai-review,
 .ai-overview {

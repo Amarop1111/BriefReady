@@ -1,3 +1,4 @@
+import type { Ref } from "react"
 import { ArrowLeft, FileCheck2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -60,6 +61,9 @@ function Reapproval({ draft, items }: { draft: Draft; items: Item[] }) {
 }
 
 type Props = {
+  leaveBrief: Ref<(next: () => void) => void>
+  showBrief: boolean
+  viewBrief: () => void
   hidden: string[]
   items: Item[]
   draft?: Draft
@@ -72,6 +76,9 @@ type Props = {
 }
 
 export function Brief({
+  leaveBrief,
+  showBrief,
+  viewBrief,
   hidden,
   items,
   draft,
@@ -82,9 +89,10 @@ export function Brief({
   answer,
   edit,
 }: Props) {
-  if (approved && draft)
+  if (showBrief && approved && draft)
     return (
       <ApprovedBrief
+        leaveBrief={leaveBrief}
         draft={draft}
         hidden={hidden}
         setDraft={setDraft}
@@ -138,7 +146,7 @@ export function Brief({
         <FileCheck2 />
         Review scope
       </h2>
-      {draft && <Reapproval draft={draft} items={items} />}
+      {draft && !approved && <Reapproval draft={draft} items={items} />}
       <p className="hint">
         Only confirmed delivery work becomes a commitment. Other facts and open
         decisions appear separately in the brief.
@@ -243,7 +251,7 @@ export function Brief({
       {!ready.length && (
         <p>Confirm at least one delivery item with evidence before approval.</p>
       )}
-      {draft && (
+      {draft && !approved && (
         <details>
           <summary>Previous draft (out of date)</summary>
           <strong>{draft.title}</strong>
@@ -252,12 +260,17 @@ export function Brief({
       )}
       <div className="approval-action">
         <p className="hint">
-          You approve this revision for your brief and checklist. This does not
-          imply client sign-off.
+          {approved
+            ? "Approved by you. Client sign-off is separate."
+            : "You approve this revision for your brief and checklist. This does not imply client sign-off."}
         </p>
-        <Button disabled={!ready.length} onClick={approve}>
-          Approve scope
-        </Button>
+        {approved ? (
+          <Button onClick={viewBrief}>View brief</Button>
+        ) : (
+          <Button disabled={!ready.length} onClick={approve}>
+            Approve scope
+          </Button>
+        )}
       </div>
     </section>
   )
