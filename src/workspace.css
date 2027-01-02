@@ -66,7 +66,8 @@
   border-radius: 4px;
 }
 .pick:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -4px;
+  border-radius: 4px;
 }
 .steps button span {
   width: 21px;
@@ -350,6 +351,9 @@
   font-weight: 550;
 }
 .editor-route .pick {
+  /* Leave room for the inset ring without moving the margin reference. */
+  margin-inline-start: -8px;
+  padding-inline-start: 8px;
   padding-block: 16px;
   min-height: 80px;
 }
@@ -629,5 +633,227 @@
   }
   .row.selected {
     outline: 2px solid Highlight;
+  }
+}
+
+/* The connection lives entirely in the gutter, outside both hit areas. */
+.evidence-trace {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--primary);
+  stroke-width: 1.5;
+}
+@media screen and (min-width: 1024px) {
+  .evidence-trace {
+    display: block;
+  }
+  .workspace:has(#source:focus) .evidence-trace {
+    opacity: 0;
+  }
+}
+.ai-review .action-label {
+  display: grid;
+  min-width: 0;
+  text-align: center;
+}
+.action-label::after,
+.action-label > span {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.action-label::after {
+  content: attr(data-size);
+  visibility: hidden;
+}
+.metric-value {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.scope-summary dd {
+  min-width: 2ch;
+  text-align: right;
+}
+.list-tools button {
+  position: relative;
+  font-weight: 550;
+}
+.list-tools button[aria-pressed="true"] {
+  font-weight: 550;
+  border-bottom-color: transparent;
+}
+.list-tools button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: currentColor;
+}
+.editor-route {
+  --ease-work: cubic-bezier(0.2, 0, 0, 1);
+  --feedback: 120ms var(--ease-work);
+  --reveal: 160ms var(--ease-work);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .editor-route [data-slot="button"] {
+    transition:
+      background-color var(--feedback),
+      color var(--feedback),
+      translate var(--feedback);
+  }
+  .editor-route [data-slot="button"]:enabled:active {
+    transition-duration: 60ms;
+  }
+  .steps button,
+  .list-tools button {
+    transition: color var(--feedback);
+  }
+  .steps [aria-current]::after,
+  .list-tools button[aria-pressed="true"]::after {
+    animation: underline-in var(--reveal);
+  }
+  .steps span:has(svg),
+  .metric-value {
+    animation: value-in var(--reveal);
+  }
+  .privacy > svg:last-child,
+  .summary-toggle > svg:last-child {
+    transition: transform var(--reveal);
+  }
+  .editor-route .row {
+    transition: none;
+  }
+  .decision-feedback:not(:empty) {
+    animation: none;
+  }
+  .row.selected::before {
+    animation: rule-in var(--feedback);
+  }
+  .evidence-trace path {
+    animation: trace-in 180ms var(--ease-work);
+  }
+  .evidence-trace circle,
+  .editor-route mark {
+    animation: evidence-in var(--feedback);
+  }
+  .ai-review .error,
+  .ai-overview {
+    animation: appear var(--feedback);
+  }
+  .ai-review .analysing {
+    animation: analysing 1.1s linear infinite;
+  }
+  .citation {
+    animation: finding-in var(--reveal);
+  }
+  .privacy-body,
+  .brief details[open] > p,
+  .editor-route .doc-source[open] > div {
+    animation: review-in var(--reveal);
+  }
+  /* Keep the focus target, sticky rail and evidence geometry stationary. */
+  [data-stage="Request"] .request .section-head,
+  [data-stage="Clarify"] #scope > .panel:not(.questions) > .section-head,
+  [data-stage="Approve"] .brief,
+  [data-stage="Brief"] .publication,
+  .proposals,
+  .decision-feedback > span {
+    animation: surface-in var(--reveal);
+  }
+  [data-finding] {
+    animation: finding-in var(--reveal) backwards;
+  }
+  [data-finding]:nth-child(2) {
+    animation-delay: 24ms;
+  }
+  [data-finding]:nth-child(3) {
+    animation-delay: 48ms;
+  }
+  [data-finding]:nth-child(4) {
+    animation-delay: 72ms;
+  }
+  [data-finding]:focus-within {
+    animation: none;
+  }
+  .editor-route .check-line:has(:checked) strong {
+    animation: none;
+  }
+  .check-line input:checked {
+    animation: check-in var(--reveal);
+  }
+}
+@keyframes underline-in {
+  from {
+    transform: scaleX(0.45);
+    opacity: 0.45;
+  }
+}
+@keyframes rule-in {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0.5;
+  }
+}
+@keyframes value-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+}
+@keyframes evidence-in {
+  from {
+    opacity: 0.58;
+  }
+}
+@keyframes trace-in {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes analysing {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes surface-in {
+  from {
+    opacity: 0.72;
+  }
+}
+@keyframes finding-in {
+  from {
+    opacity: 0.58;
+    transform: translateY(4px);
+  }
+}
+@keyframes check-in {
+  from {
+    transform: scale(0.86);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .editor-route,
+  .editor-route *,
+  .editor-route *::before,
+  .editor-route *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .editor-route [data-slot="button"]:active {
+    translate: none;
   }
 }

@@ -109,6 +109,15 @@ export function Workflow({
   )
 }
 
+// Replace just the changed numeral. The accessible value is always final.
+function Count({ value }: { value: number }) {
+  return (
+    <span className="metric-value" key={value}>
+      {value}
+    </span>
+  )
+}
+
 export function ScopeSummary({
   items,
   approved,
@@ -142,34 +151,42 @@ export function ScopeSummary({
         <ChevronDown />
       </button>
       <div id="summary-details">
-        <dl>
+        <dl aria-live="polite" aria-atomic="true">
           <div>
             <dt>
               {approved ? "Approved commitments" : "Confirmed delivery items"}
             </dt>
-            <dd>{count}</dd>
+            <dd>
+              <Count value={count} />
+            </dd>
           </div>
           <div>
             <dt>Unresolved items</dt>
-            <dd>{items.length - facts.length}</dd>
+            <dd>
+              <Count value={items.length - facts.length} />
+            </dd>
           </div>
           {!!constraints && (
             <div>
               <dt>Confirmed constraints</dt>
-              <dd>{constraints}</dd>
+              <dd>
+                <Count value={constraints} />
+              </dd>
             </div>
           )}
           {!!exclusions && (
             <div>
               <dt>Confirmed exclusions</dt>
-              <dd>{exclusions}</dd>
+              <dd>
+                <Count value={exclusions} />
+              </dd>
             </div>
           )}
           {!!count && (
             <div>
               <dt>Delivery items with checks</dt>
               <dd>
-                {covered} of {count}
+                <Count value={covered} /> of <Count value={count} />
               </dd>
             </div>
           )}
@@ -183,7 +200,9 @@ export function ScopeSummary({
       {!!questions && (
         <a href="#questions">
           <MessagesSquare />
-          Priority questions ({questions})
+          <span>
+            Priority questions (<Count value={questions} />)
+          </span>
         </a>
       )}
     </section>
@@ -244,7 +263,7 @@ export function RequirementList({
               aria-pressed={filter === key}
               onClick={() => onFilter(key)}
             >
-              {statuses[key]} <span>{rows(key).length}</span>
+              {statuses[key]} <Count value={rows(key).length} />
             </button>
           ))}
         </div>

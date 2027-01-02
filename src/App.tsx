@@ -1,12 +1,13 @@
 import "./workspace.css"
 import {
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
   type MouseEventHandler,
 } from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { EvidenceTrace } from "@/components/EvidenceTrace"
 import {
   ArrowRight,
   BookOpen,
@@ -91,7 +92,41 @@ export function App({
   ]
   const busy = !!editing || !!pending.length
   const help = useRef<HTMLDialogElement>(null)
-  const reduce = useReducedMotion()
+  const focusFrame = useRef(0)
+  const followSource = useRef<() => void>(null)
+  const anchor = useRef<{ button: HTMLButtonElement; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const previous = anchor.current
+    anchor.current = null
+    if (!previous?.button.isConnected) return
+    // A citation above the activated row may have folded away. Keep the
+    // button under the pointer, accounting for native scroll anchoring.
+    const delta = previous.button.getBoundingClientRect().top - previous.top
+    if (delta) window.scrollBy({ top: delta, behavior: "instant" })
+  }, [active])
+  // Tag only the original result nodes. Filtering, regrouping and navigating
+  // back can remount rows but must never replay the analysis sequence.
+  useLayoutEffect(() => {
+    if (
+      !overview ||
+      !matchMedia("(prefers-reduced-motion: no-preference)").matches
+    )
+      return
+    const rows = document.querySelectorAll(
+      "#scope .ai-overview ~ ol:first-of-type > li:nth-child(-n+4)"
+    )
+    for (const row of rows) {
+      row.setAttribute("data-finding", "")
+      const finish = (event: Event) => {
+        if (event.target !== row) return
+        row.removeAttribute("data-finding")
+        row.removeEventListener("animationend", finish)
+        row.removeEventListener("animationcancel", finish)
+      }
+      row.addEventListener("animationend", finish)
+      row.addEventListener("animationcancel", finish)
+    }
+  }, [overview])
   const selected = items.find((i) => i.id === active)
   const questions = items
     .filter((i) => i.question)
@@ -159,10 +194,12 @@ export function App({
     }
   }
   function focus(id: string) {
-    requestAnimationFrame(() => {
+    cancelAnimationFrame(focusFrame.current)
+    focusFrame.current = requestAnimationFrame(() => {
       const target = document.getElementById(id)
-      target?.focus({ preventScroll: true })
-      target?.scrollIntoView({
+      if (!target?.getClientRects().length) return
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({
         block: id === "scope" || id === "brief-heading" ? "start" : "nearest",
       })
     })
@@ -408,9 +445,13 @@ export function App({
             }}
           />
         )}
-        <div className={"workspace" + (review ? " reviewing" : "")}>
+        <div
+          data-stage={stage}
+          className={"workspace" + (review ? " reviewing" : "")}
+        >
           <div className="source-rail">
             <Request
+              followSourceRef={followSource}
               reveal={reveal}
               add={() => edit(String(next))}
               key={version}
@@ -450,7 +491,7 @@ export function App({
           {!intake && (
             <div id="scope" tabIndex={-1}>
               <div role="status" className="decision-feedback">
-                {!review && feedback}
+                {!review && feedback && <span key={feedback}>{feedback}</span>}
               </div>
               {pending.length ? (
                 <Proposals items={items} pending={pending} update={decide} />
@@ -474,11 +515,7 @@ export function App({
                     setApproved(true)
                     setStage("Brief")
                     setDraft(compose(items, draft))
-                    requestAnimationFrame(() => {
-                      const heading = document.getElementById("brief-heading")
-                      heading?.focus()
-                      heading?.scrollIntoView({ block: "start" })
-                    })
+                    focus("brief-heading")
                   }}
                 />
               ) : (
@@ -537,7 +574,15 @@ export function App({
                                 id={"item-" + i.id}
                                 className="pick"
                                 aria-pressed={active === i.id}
-                                onClick={() => {
+                                onClick={({ currentTarget: button }) => {
+                                  if (active === i.id) {
+                                    followSource.current?.()
+                                  } else {
+                                    anchor.current = {
+                                      button,
+                                      top: button.getBoundingClientRect().top,
+                                    }
+                                  }
                                   setActive(i.id)
                                   setStage("Clarify")
                                 }}
@@ -564,8 +609,7 @@ export function App({
                                 <Pencil />
                               </Button>
                               {active === i.id && (
-                                <motion.div
-                                  key={i.id}
+                                <div
                                   role="status"
                                   className={
                                     "citation" +
@@ -573,24 +617,28 @@ export function App({
                                       ? " linked"
                                       : "")
                                   }
-                                  initial={
-                                    reduce ? false : { opacity: 0, y: 4 }
-                                  }
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ duration: 0.16 }}
                                 >
                                   {i.evidence[0]?.sourceId === "request" ? (
                                     <>
                                       <q>{i.evidence[0].quote}</q>{" "}
-                                      <a href="#source-title">View original</a>
+                                      <a
+                                        href="#source-title"
+                                        onClick={() => followSource.current?.()}
+                                      >
+                                        View original
+                                      </a>
                                     </>
                                   ) : i.evidence[0] ? (
                                     <q>{i.evidence[0].quote}</q>
                                   ) : (
                                     "Not stated in the request."
                                   )}
-                                </motion.div>
+                                </div>
                               )}
+                              {active === i.id &&
+                                i.evidence[0]?.sourceId === "request" && (
+                                  <EvidenceTrace />
+                                )}
                               {active === i.id && (
                                 <div className="row-more">
                                   {i.status !== "confirmed" && (

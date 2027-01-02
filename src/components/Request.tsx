@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { cubicBezier } from "motion/react"
 import {
   MessageSquareText,
   ShieldCheck,
@@ -16,7 +17,10 @@ import { workingSet } from "@/lib/ai"
 import { Button } from "@/components/ui/button"
 import { mask, refLabel, sourceEvidence, type Item } from "@/lib/scope"
 
+const ease = cubicBezier(0.2, 0, 0, 1)
+
 type Props = {
+  followSourceRef: RefObject<(() => void) | null>
   reveal: (item: Item) => void
   add: () => void
   custom?: string
@@ -33,6 +37,7 @@ type Props = {
 }
 
 export function Request({
+  followSourceRef,
   reveal,
   add,
   custom,
@@ -60,7 +65,46 @@ export function Request({
     const input = field.current
     const mirror = layer.current
     if (!input || !mirror) return
-    const resize = () => {
+    let frame = 0
+    const stop = () => cancelAnimationFrame(frame)
+    const motion = matchMedia(
+      "screen and (prefers-reduced-motion: no-preference)"
+    )
+    const sync = (position: number) => {
+      input.scrollTop = position
+      mirror.scrollTop = input.scrollTop
+    }
+    const follow = (smooth = true) => {
+      stop()
+      const mark = mirror.querySelector("mark")
+      if (!mark || document.activeElement === input) return
+      const height = input.clientHeight
+      const top = mark.offsetTop
+      const bottom = top + Math.min(mark.offsetHeight, height)
+      if (top >= input.scrollTop && bottom <= input.scrollTop + height) return
+      const destination = Math.min(
+        input.scrollHeight - height,
+        Math.max(0, (top + bottom - height) / 2)
+      )
+      // Do not sweep through pages of unrelated text for a distant citation.
+      if (
+        !smooth ||
+        !motion.matches ||
+        Math.abs(destination - input.scrollTop) >= height * 2
+      ) {
+        sync(destination)
+        return
+      }
+      const start = input.scrollTop
+      const at = performance.now()
+      function step(now: number) {
+        const t = Math.max(0, Math.min(1, (now - at) / 180))
+        sync(start + (destination - start) * ease(t))
+        if (t < 1) frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }
+    const resize = (smooth = false) => {
       if (!input.clientWidth) return
       const previous = input.scrollTop
       input.style.height = "auto"
@@ -70,18 +114,36 @@ export function Request({
         input.offsetWidth - input.clientWidth - 2 * input.clientLeft
       mirror.style.width =
         input.getBoundingClientRect().width - scrollbar + "px"
-      const mark = mirror.querySelector("mark")
-      input.scrollTop =
-        mark && document.activeElement !== input
-          ? mark.offsetTop - input.clientHeight / 2
-          : previous
-      mirror.scrollTop = input.scrollTop
+      sync(previous)
+      follow(smooth)
     }
-    resize()
-    const observer = new ResizeObserver(resize)
+    resize(true)
+    let width = input.clientWidth
+    let height = input.clientHeight
+    const observer = new ResizeObserver(() => {
+      if (input.clientWidth === width && input.clientHeight === height) return
+      resize()
+      width = input.clientWidth
+      height = input.clientHeight
+    })
     observer.observe(input)
-    return () => observer.disconnect()
-  }, [text, active])
+    if (!ev) return () => observer.disconnect()
+    followSourceRef.current = follow
+    const settle = () => follow(false)
+    motion.addEventListener("change", settle)
+    input.addEventListener("focus", stop)
+    input.addEventListener("wheel", stop, { passive: true })
+    input.addEventListener("pointerdown", stop)
+    return () => {
+      stop()
+      observer.disconnect()
+      motion.removeEventListener("change", settle)
+      input.removeEventListener("focus", stop)
+      input.removeEventListener("wheel", stop)
+      input.removeEventListener("pointerdown", stop)
+      followSourceRef.current = null
+    }
+  }, [text, ev, followSourceRef])
   return (
     <section className="panel request" aria-labelledby="source-title">
       {dialog}
@@ -250,6 +312,9 @@ export function Request({
               manual={() => {
                 setReview(false)
                 setOpen(false)
+                requestAnimationFrame(() =>
+                  document.getElementById("add")?.focus()
+                )
               }}
               receive={(result) => {
                 if ("findings" in result) {

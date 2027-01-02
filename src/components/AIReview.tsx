@@ -96,9 +96,11 @@ export function AIReview({
           {error} Your work is intact.
         </div>
       )}
-      <div className="actions">
+      <div className="actions" aria-busy={waiting}>
         <Button type="button" variant="outline" onClick={stop}>
-          {waiting ? "Cancel" : "Continue manually"}
+          <span className="action-label" data-size="Continue manually">
+            <span>{waiting ? "Cancel" : "Continue manually"}</span>
+          </span>
         </Button>
         <Button
           type="button"
@@ -106,18 +108,25 @@ export function AIReview({
           onClick={send}
         >
           {waiting ? (
-            <>
-              <LoaderCircle className="animate-spin" />
-              Analysing…
-            </>
+            <LoaderCircle aria-hidden="true" className="analysing" />
           ) : (
-            <>
-              <Send />
-              {error ? "Retry with Gemini" : "Send to Gemini"}
-            </>
+            <Send aria-hidden="true" />
           )}
+          <span className="action-label" data-size="Retry with Gemini">
+            <span>
+              {waiting
+                ? "Analysing…"
+                : error
+                  ? "Retry with Gemini"
+                  : "Send to Gemini"}
+            </span>
+          </span>
         </Button>
       </div>
+      <span className="sr-only" role="status">
+        {waiting &&
+          ("targets" in input ? "Analysing answer…" : "Analysing request…")}
+      </span>
     </div>
   )
 }
