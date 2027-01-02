@@ -134,9 +134,20 @@ export function factKind(quote: string, proposed: Kind = "work"): Kind {
   )
     return "constraint"
   if (later.test(s)) return "future"
+  // A client's launch quantity describes scale, not who supplies the content.
+  if (
+    /^(?:we(?: will|['’]ll| plan to)|i(?: will|['’]ll| plan to)) (?:launch|start|go live) with \d[\d,.]*\s+\p{L}/iu.test(
+      s
+    )
+  )
+    return "constraint"
   if (/\b(?:already have|already own|already prepared)\b/i.test(s))
     return "asset"
-  if (/\b(?:not yet|still need to provide|haven['’]t|hasn['’]t)\b/i.test(s))
+  if (
+    /\b(?:not yet|not ready|still need to provide|haven['’]t|hasn['’]t)\b/i.test(
+      s
+    )
+  )
     return "dependency"
   if (
     /^(?:no\b|nope\b|without\b)|\b(?:exclude\w*|out of scope|not (?:required|needed|included|wanted)|do not|must not|never|omit\w*|skip|avoid)\b|n['’]t\b/i.test(
@@ -176,13 +187,32 @@ function conflict(a: string, b: string) {
     right.every((w) => left.includes(w))
   )
 }
+// A final independent action can carry its own prerequisite. Keep the
+// qualifier mandatory on that action and never split a negated list.
+function mismatchedNegation(context: string, span: string) {
+  if (/\bwithout\b/i.test(span))
+    return (
+      negative.test(context.replace(/\bwithout\b/gi, "")) !==
+      negative.test(span.replace(/\bwithout\b/gi, ""))
+    )
+  if (negative.test(context) === negative.test(span)) return false
+  const action =
+    /(?:, | and )(?:place|submit|order|book|register|purchase|check out|subscribe|apply|download|export|sign in)\b[^,;]*? without /i.exec(
+      context
+    )
+  return (
+    !action ||
+    negative.test(context.replace(/\bwithout\b/i, "")) ||
+    !context.slice(0, action.index).includes(span)
+  )
+}
+
 // Manual selections and earlier citations still need their surrounding context.
 export function unsafeContext(source: string, quote: string) {
   const span = compact(quote)
   return clauses(source).some((s) =>
     s.includes(span)
-      ? negative.test(s) !== negative.test(span) ||
-        later.test(s) !== later.test(span)
+      ? mismatchedNegation(s, span) || later.test(s) !== later.test(span)
       : conflict(span, s)
   )
 }
@@ -209,7 +239,7 @@ export function support(
     !tentative.test(span.replace(/\bor\b/gi, ""))
   if (
     !context ||
-    negative.test(context) !== negative.test(span) ||
+    mismatchedNegation(context, span) ||
     negative.test(claim) !== negative.test(span) ||
     later.test(context) !== later.test(span) ||
     (tentative.test(context) &&

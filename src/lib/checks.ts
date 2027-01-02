@@ -20,7 +20,7 @@ export function suggestCheck(quote: string): Criterion | undefined {
 
   const action = phrase[0].toUpperCase() + phrase.slice(1) + "."
   const restricted =
-    /^(order|book|register|purchase|check out|subscribe|apply|submit)\b(.*?) without (.+)$/i.exec(
+    /^(place orders?|order|book|register|purchase|check out|subscribe|apply|submit)\b(.*?) without (.+)$/i.exec(
       phrase
     )
   if (restricted)
@@ -128,6 +128,18 @@ export function suggestCheck(quote: string): Criterion | undefined {
     return {
       action: "Attempt a test " + activity + ".",
       pass: "The " + activity + " completes successfully.",
+    }
+  }
+  if (
+    /^[\p{Lu}][\p{L}\d-]+ payments?$/u.test(phrase) &&
+    !/^(?:cancel|refund|block|failed?|declined?|rejected?|stop|disable|remove|avoid|prevent|exclude|pending|disputed|reverse|track|manage|view|process) /i.test(
+      phrase
+    )
+  ) {
+    const payment = phrase.replace(/s$/, "")
+    return {
+      action: "Attempt a test " + payment + ".",
+      pass: "The " + payment + " completes successfully.",
     }
   }
 }

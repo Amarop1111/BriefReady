@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import worker from "../worker/src/index"
-import { validateAnalysis, validateChanges } from "../shared/analysis"
+import {
+  factKind,
+  support,
+  validateAnalysis,
+  validateChanges,
+} from "../shared/analysis"
 import { proposals, workingSet } from "../src/lib/ai"
 import { applied, compose, isDelivery, mask } from "../src/lib/scope"
 import { documentView } from "../src/lib/document"
@@ -9,6 +14,50 @@ import { requests } from "./fixtures/requests"
 import { store, storeFacts } from "./fixtures/store"
 
 const origin = "https://briefready.test"
+test("list qualifiers remain mandatory and project headings need approved evidence", async () => {
+  const source = "View reports and export results without registration."
+  const qualified = "export results without registration"
+  expect(support("Do not " + source, qualified, qualified)).toBe("unclear")
+  expect(support(source, "View reports", "View reports")).toBe("supported")
+  expect(support(source, "export results", "export results")).toBe("unclear")
+  expect(support("Do not " + source, "View reports", "View reports")).toBe(
+    "unclear"
+  )
+  expect(factKind("Product photographs are not ready")).toBe("dependency")
+  const items = await analyseFacts("View reports. Reporting portal.", [
+    ["View reports", "work"],
+    ["Reporting portal", "work"],
+  ])
+  expect(compose(items, undefined, "Reporting portal").title).toBe(
+    "Reporting portal"
+  )
+  expect(compose(items, undefined, "Enterprise subscription").title).toBe(
+    "View reports"
+  )
+})
+test("launch volume is context even when a proposal calls it work", () => {
+  const quote = "We will launch with 150 products"
+  const input = {
+    text: quote,
+    targets: [{ id: "1", topic: "How many products?" }],
+  }
+  const result = validateChanges(
+    {
+      changes: [
+        {
+          target: "1",
+          text: quote,
+          quote,
+          kind: "work",
+          status: "resolved",
+          criteria: [],
+        },
+      ],
+    },
+    input
+  )
+  expect(result.changes[0].kind).toBe("constraint")
+})
 test("Wrangler enables the redirect policy required by the Gemini fetch", () => {
   expect(readFileSync("wrangler.jsonc", "utf8")).toMatch(
     /"compatibility_flags"\s*:\s*\[[^\]]*"fetch_redirect_error"/

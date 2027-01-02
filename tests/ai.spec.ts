@@ -49,6 +49,76 @@ async function send(page: Page) {
   await page.getByRole("checkbox", { name: /I reviewed/ }).check()
   await button(page, "Send to Gemini").click()
 }
+test("a qualified final action keeps independent work, project heading and open decisions intact", async ({
+  page,
+}) => {
+  const source = `Hi, we need an online clothing store where customers can browse products, select sizes and colours, add items to their cart and place orders without creating an account.
+
+We need Razorpay payments and delivery tracking.
+Shipping is limited to India. We may expand internationally later. We do not need a mobile application.
+
+Our budget is ₹45,000 and we want to launch next month.
+We already have a logo, but product photographs are not ready.`
+  const facts = [
+    "online clothing store",
+    "browse products",
+    "select sizes and colours",
+    "add items to their cart",
+    "place orders without creating an account",
+    "Razorpay payments",
+    "delivery tracking",
+  ]
+  await page.route("**/api/**", (route) =>
+    route.fulfill({
+      json: {
+        title: "Online clothing store",
+        summary: facts[0],
+        findings: [
+          ...facts.map((quote) => ({
+            ...finding,
+            quote,
+            text: quote,
+            criteria: [],
+          })),
+          { ...topic("Catalogue size", "How many products?"), reason: "" },
+        ],
+      },
+    })
+  )
+  await page.goto(
+    new URL("/workspace", process.env.BRIEFREADY_URL ?? "http://127.0.0.1:5173")
+      .href
+  )
+  await button(page, "New request").click()
+  await button(page, "Clear session").click()
+  await page.locator("#source").fill(source)
+  await button(page, "Analyse request").click()
+  await send(page)
+  await button(page, "Review brief").click()
+  await button(page, "Approve scope").click()
+  await expect
+    .soft(page.locator("#brief-heading"))
+    .toHaveText("Online clothing store", { timeout: 1500 })
+  expect.soft(await page.locator(".commitment").count()).toBe(7)
+  expect
+    .soft(await page.locator(".check-line").allTextContents())
+    .toEqual(expect.arrayContaining([expect.stringContaining("Razorpay")]))
+  const row = page.locator(".open-line .doc-wording").first()
+  for (const width of [1280, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect
+      .soft(
+        await row.evaluate(
+          (el) =>
+            el.querySelector("button")!.getBoundingClientRect().top >=
+            el.querySelector("strong")!.getBoundingClientRect().bottom
+        )
+      )
+      .toBe(true)
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
+  }
+})
+
 test("provider markup is displayed as text without dynamic scripts", async ({
   page,
 }) => {

@@ -205,8 +205,21 @@ export type Draft = {
   checks: Check[]
 }
 
-export function compose(items: Item[], previous?: Draft): Draft {
+export function compose(
+  items: Item[],
+  previous?: Draft,
+  projectTitle?: string
+): Draft {
   const confirmed = items.filter(isDelivery)
+  // Use the reviewed wording, never an unverified overview as a commitment.
+  const normalize = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase()
+  const project =
+    projectTitle &&
+    confirmed.find(
+      (item) =>
+        normalize(item.text) === normalize(projectTitle) &&
+        normalize(item.evidence[0]?.quote ?? "") === normalize(projectTitle)
+    )
   const checks = confirmed.flatMap((item) =>
     deliveryChecks(item).map((criterion) => {
       const signature = JSON.stringify([
@@ -228,7 +241,7 @@ export function compose(items: Item[], previous?: Draft): Draft {
     title:
       previous?.renamed && previous.title.trim()
         ? previous.title
-        : confirmed[0]?.text || "Project brief",
+        : (project && project.text) || confirmed[0]?.text || "Project brief",
     renamed: previous?.renamed,
     body: confirmed
       .map(

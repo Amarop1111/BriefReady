@@ -1434,6 +1434,12 @@ html:has(dialog[open]) {
   color: var(--primary);
   margin-left: -8px;
 }
+@media screen {
+  .open-line .doc-wording > button {
+    display: flex;
+    margin-top: 4px;
+  }
+}
 .doc-row > .ref,
 .doc-source summary {
   position: absolute;

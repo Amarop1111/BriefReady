@@ -252,7 +252,7 @@ test("manual conflict remains open through approval and rejection preserves earl
 test("HTTP errors and malformed JSON need explicit retry and preserve preview", async ({
   page,
 }) => {
-  const errors = [400, 429, 500, 503, 200]
+  const errors = [400, 429, 500, 502, 503, 200]
   let count = 0
   await page.route("**/api/**", (route) => {
     const status = errors[count++]
@@ -272,6 +272,7 @@ test("HTTP errors and malformed JSON need explicit retry and preserve preview", 
   for (const [index, message] of [
     /Check the preview/,
     /quota/,
+    /unavailable/,
     /unavailable/,
     /unavailable/,
     /blocked/,

@@ -514,7 +514,7 @@ export function App({
                   approve={() => {
                     setApproved(true)
                     setStage("Brief")
-                    setDraft(compose(items, draft))
+                    setDraft(compose(items, draft, overview?.title))
                     focus("brief-heading")
                   }}
                 />
